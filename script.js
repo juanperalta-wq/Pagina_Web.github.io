@@ -1,15 +1,13 @@
 'use strict';
 
 /* ============================================================
-   DEV//SIM_01 — INTERACTION & RENDER SYSTEMS
+   Y3st — INTERACTION & RENDER SYSTEMS
    ------------------------------------------------------------
    1. State & helpers
    2. Three.js topographic scene
-   3. Live FPS telemetry
-   4. HUD (scroll, coordinates)
-   5. Inspector + Lab controls
-   6. Project filters & modal
-   7. GSAP entrance / Slow-UP / scramble
+   3. HUD (scroll, coordinates)
+   4. Project filters & modal
+   5. GSAP entrance / Slow-UP
    ============================================================ */
 
 /* ------------------------------------------------------------
@@ -18,9 +16,6 @@
 
 const state = {
   grid: 90,
-  amplitude: 0.8,
-  speed: 1,
-  mode: 'wireframe',
   lang: 'es',
   filter: 'all',
   scroll: 0,
@@ -34,26 +29,6 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const dom = {
-  fpsValue: document.getElementById('fpsValue'),
-  fpsMini: document.getElementById('fpsMini'),
-  frameTime: document.getElementById('frameTime'),
-  fpsGraph: document.getElementById('fpsGraph'),
-  meshInfo: document.getElementById('meshInfo'),
-  trisInfo: document.getElementById('trisInfo'),
-  renderModeLabel: document.getElementById('renderModeLabel'),
-  waveSpeed: document.getElementById('waveSpeed'),
-  waveSpeedValue: document.getElementById('waveSpeedValue'),
-  inspector: document.getElementById('inspector'),
-  inspectorToggle: document.getElementById('inspectorToggle'),
-  inspectorBody: document.getElementById('inspectorBody'),
-  forceRange: document.getElementById('forceRange'),
-  forceValue: document.getElementById('forceValue'),
-  countRange: document.getElementById('countRange'),
-  countValue: document.getElementById('countValue'),
-  resetSim: document.getElementById('resetSim'),
-  scopeAmp: document.getElementById('scopeAmp'),
-  scopeGrid: document.getElementById('scopeGrid'),
-  scopeMode: document.getElementById('scopeMode'),
   scrollProgress: document.getElementById('scrollProgress'),
   coordX: document.getElementById('coordX'),
   coordY: document.getElementById('coordY'),
@@ -63,38 +38,84 @@ const dom = {
 };
 
 /* ------------------------------------------------------------
+   1A. HARDWARE QUALITY TIER
+   Keeps the same look, but scales background cost per device.
+   ------------------------------------------------------------ */
+
+function detectRendererInfo() {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl', { failIfMajorPerformanceCaveat: false })
+      || canvas.getContext('experimental-webgl');
+    if (!gl) return { gpu: '', software: true };
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || '') : '';
+    const lose = gl.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    return { gpu: gpu, software: /swiftshader|llvmpipe|software|basic render/i.test(gpu) };
+  } catch (error) {
+    return { gpu: '', software: true };
+  }
+}
+
+function detectQuality() {
+  const cores = navigator.hardwareConcurrency || 0;
+  const memory = navigator.deviceMemory || 0;
+  const renderer = detectRendererInfo();
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const compact = window.innerWidth < 1024;
+  const mobile = coarse || compact;
+  const software = renderer.software;
+
+  const weak = software
+    || /uhd graphics|hd graphics|iris|swiftshader|llvmpipe/i.test(renderer.gpu)
+    || (cores > 0 && cores <= 4)
+    || (memory > 0 && memory <= 4)
+    || mobile;
+
+  return weak
+    ? {
+      tier: 'low',
+      software,
+      dpr: 1,
+      grid: software ? 48 : 56,
+      particles: software ? 48 : 72,
+      dust: 0
+    }
+    : { tier: 'high', software: false, dpr: 1.5, grid: 84, particles: 140, dust: 64 };
+}
+
+const quality = detectQuality();
+document.documentElement.classList.add('perf-' + quality.tier);
+state.grid = quality.grid;
+
+/* ------------------------------------------------------------
    1B. LANGUAGE / I18N
    ------------------------------------------------------------ */
 
 const translations = {
   es: {
-    'meta.title': 'DEV//SIM_01 — Ingeniero de Videojuegos y Simulaciones',
+    'meta.title': 'Y3st — Ingeniero de Videojuegos y Simulaciones',
     'meta.description': 'Portafolio de desarrollo de videojuegos con Unity y Unreal Engine, simulaciones en tiempo real, C#, gráficos 3D y experiencias VR.',
 
     'a11y.skip': 'Ir al contenido',
-    'a11y.logo': 'DEV SIM 01, inicio',
+    'a11y.logo': 'Y3st, inicio',
     'a11y.mainNav': 'Navegación principal',
-    'a11y.heroVisual': 'Visualización de motor en tiempo real',
     'a11y.filters': 'Filtrar proyectos por categoría',
-    'a11y.inspector': 'Inspector de motor gráfico',
-    'a11y.renderMode': 'Modo de render',
-    'a11y.waveSpeed': 'Velocidad de las ondas',
     'a11y.closeModal': 'Cerrar ficha técnica',
     'a11y.langToggle': 'Idioma actual: español. Cambiar a inglés',
     'a11y.langToggleTitle': 'Cambiar a inglés',
 
     'nav.projects': 'Proyectos',
-    'nav.lab': 'Lab & Física',
     'nav.stack': 'Stack',
     'nav.contact': 'Contacto',
 
-    'hero.title1': 'Creación de',
-    'hero.title2': 'Videojuegos',
-    'hero.title3': 'Simulaciones',
-    'hero.subtitle': 'Desarrollo de mecánicas de gameplay, sistemas físicos en tiempo real, entornos 3D interactivos y experiencias VR/AR optimizadas con Unity, Unreal Engine y C#.',
-    'hero.explore': 'Explorar Proyectos',
-    'hero.try': 'Probar Simulación',
-    'hero.move': 'MUEVE EL CURSOR',
+    'hero.badge': 'Disponible para nuevos proyectos',
+    'hero.title1': 'Ingeniería de',
+    'hero.title2': 'mundos',
+    'hero.title3': 'interactivos.',
+    'hero.subtitle': 'Juegos y simulaciones en tiempo real. Mecánicas de gameplay, física y entornos 3D construidos con Unity, Unreal Engine y C#.',
+    'hero.explore': 'Ver proyectos',
 
     'projects.title': 'Proyectos',
     'projects.titleAccent': 'Destacados',
@@ -105,14 +126,6 @@ const translations = {
     'filter.all': 'Todos',
 
     'card.viewSheet': 'Ver Ficha Técnica',
-
-    'lab.title': 'Sandbox',
-    'lab.titleAccent': '/ Lab de Simulación',
-    'lab.desc': 'El terreno del fondo es una malla WebGL en vivo. Modifica sus parámetros y observa el resultado en tiempo real.',
-    'lab.copy': 'El fondo de este portafolio renderiza un terreno topográfico procedural con Three.js: ondas calculadas en CPU, malla dinámica y luz volumétrica cian / violeta que responde al cursor y al scroll.',
-    'lab.amplitude': 'AMPLITUD DE ONDAS',
-    'lab.density': 'DENSIDAD DE MALLA',
-    'lab.reset': 'REINICIAR SISTEMA',
 
     'stack.title': 'Stack',
     'stack.titleAccent': 'Técnico',
@@ -128,48 +141,47 @@ const translations = {
     'contact.titleAccent': 'mundo virtual?',
     'contact.desc': 'Disponible para estudios de videojuegos, proyectos de simulación industrial, VR/AR y desarrollo técnico.',
 
-    'inspector.solid': 'SÓLIDO',
-    'mode.solid': 'SÓLIDO',
-    'mode.wireframe': 'WIREFRAME',
-    'mode.solidScope': 'SOLID',
-    'mode.wire': 'WIRE',
-
     'modal.title': 'Ficha técnica',
     'modal.challenge': 'Reto Técnico',
     'modal.solution': 'Arquitectura & Solución',
     'modal.result': 'RESULTADO / TELEMETRÍA',
+    'modal.trailer': 'Tráiler de gameplay',
+    'modal.trailerTag': 'TRÁILER // TIEMPO REAL',
+    'modal.overview': 'Descripción general',
+    'modal.facts': 'Ficha del juego',
+    'modal.features': 'Sistemas clave',
+    'modal.techSheet': 'Ficha técnica',
+    'modal.gallery': 'Capturas',
+    'modal.shots': 'CAPTURAS',
+    'modal.deepDive': 'Detrás del prototipo',
+    'modal.videoFallback': 'Tu navegador no puede reproducir este vídeo.',
+    'modal.downloadVideo': 'Descargar tráiler',
 
     'lang.switched': 'Idioma cambiado a español.'
   },
 
   en: {
-    'meta.title': 'DEV//SIM_01 — Game Dev & Simulation Engineer',
+    'meta.title': 'Y3st — Game Dev & Simulation Engineer',
     'meta.description': 'Game development portfolio with Unity and Unreal Engine, real-time simulation, C#, 3D graphics and VR experience.',
 
     'a11y.skip': 'Skip to content',
-    'a11y.logo': 'DEV SIM 01, home',
+    'a11y.logo': 'Y3st, home',
     'a11y.mainNav': 'Main navigation',
-    'a11y.heroVisual': 'Real-time engine visualization',
     'a11y.filters': 'Filter projects by category',
-    'a11y.inspector': 'Graphics engine inspector',
-    'a11y.renderMode': 'Render mode',
-    'a11y.waveSpeed': 'Wave velocity',
     'a11y.closeModal': 'Close tech sheet',
     'a11y.langToggle': 'Current language: English. Switch to Spanish',
     'a11y.langToggleTitle': 'Switch to Spanish',
 
     'nav.projects': 'Projects',
-    'nav.lab': 'Lab & Physics',
     'nav.stack': 'Stack',
     'nav.contact': 'Contact',
 
-    'hero.title1': 'Building',
-    'hero.title2': 'Games',
-    'hero.title3': 'Simulations',
-    'hero.subtitle': 'Development of gameplay mechanics, real-time physics systems, interactive 3D environments and optimized VR/AR experiences with Unity, Unreal Engine and C#.',
-    'hero.explore': 'Explore Projects',
-    'hero.try': 'Try Simulation',
-    'hero.move': 'MOVE THE CURSOR',
+    'hero.badge': 'Available for new projects',
+    'hero.title1': 'Engineering',
+    'hero.title2': 'interactive',
+    'hero.title3': 'worlds.',
+    'hero.subtitle': 'Games and real-time simulations. Gameplay mechanics, physics and 3D environments built with Unity, Unreal Engine and C#.',
+    'hero.explore': 'View projects',
 
     'projects.title': 'Featured',
     'projects.titleAccent': 'Projects',
@@ -180,14 +192,6 @@ const translations = {
     'filter.all': 'All',
 
     'card.viewSheet': 'View Tech Sheet',
-
-    'lab.title': 'Sandbox',
-    'lab.titleAccent': '/ Simulation Lab',
-    'lab.desc': 'The background terrain is a live WebGL mesh. Adjust its parameters and watch the result in real time.',
-    'lab.copy': 'This portfolio background renders a procedural topographic terrain with Three.js: CPU-computed waves, a dynamic mesh and cyan / violet volumetric light that reacts to the cursor and scroll.',
-    'lab.amplitude': 'WAVE AMPLITUDE',
-    'lab.density': 'MESH DENSITY',
-    'lab.reset': 'RESET SYSTEM',
 
     'stack.title': 'Tech',
     'stack.titleAccent': 'Stack',
@@ -203,24 +207,29 @@ const translations = {
     'contact.titleAccent': 'virtual world?',
     'contact.desc': 'Available for game studios, industrial simulation projects, VR/AR and technical development.',
 
-    'inspector.solid': 'SOLID',
-    'mode.solid': 'SOLID',
-    'mode.wireframe': 'WIREFRAME',
-    'mode.solidScope': 'SOLID',
-    'mode.wire': 'WIRE',
-
     'modal.title': 'Tech Sheet',
     'modal.challenge': 'Technical Challenge',
     'modal.solution': 'Architecture & Solution',
     'modal.result': 'RESULT / TELEMETRY',
+    'modal.trailer': 'Gameplay trailer',
+    'modal.trailerTag': 'TRAILER // REALTIME',
+    'modal.overview': 'Overview',
+    'modal.facts': 'Game facts',
+    'modal.features': 'Key systems',
+    'modal.techSheet': 'Tech sheet',
+    'modal.gallery': 'Screenshots',
+    'modal.shots': 'SHOTS',
+    'modal.deepDive': 'Behind the prototype',
+    'modal.videoFallback': 'Your browser cannot play this video.',
+    'modal.downloadVideo': 'Download trailer',
 
     'lang.switched': 'Language switched to English.'
   }
 };
 
-const LANG_STORAGE_KEY = 'devsim.lang';
-let scrambleAbort = null;
+const LANG_STORAGE_KEY = 'y3st.lang';
 let currentModalId = null;
+let cardRevealsReady = false;
 
 function t(key, lang) {
   const dictionary = translations[lang || state.lang] || translations.es;
@@ -275,15 +284,6 @@ function updateLanguageToggle(lang) {
   });
 }
 
-function updateRenderModeLabels() {
-  if (dom.renderModeLabel) {
-    dom.renderModeLabel.textContent = state.mode === 'solid' ? t('mode.solid') : t('mode.wireframe');
-  }
-  if (dom.scopeMode) {
-    dom.scopeMode.textContent = state.mode === 'solid' ? t('mode.solidScope') : t('mode.wire');
-  }
-}
-
 function announceLanguage(lang) {
   const status = document.getElementById('langStatus');
   if (status) status.textContent = t('lang.switched', lang);
@@ -292,8 +292,6 @@ function announceLanguage(lang) {
 function applyLanguage(lang, options) {
   const next = translations[lang] ? lang : 'es';
   const announce = !options || options.announce !== false;
-
-  if (typeof scrambleAbort === 'function') scrambleAbort();
 
   state.lang = next;
 
@@ -307,11 +305,10 @@ function applyLanguage(lang, options) {
   applyStaticTranslations(next);
   updateLanguageMetadata(next);
   updateLanguageToggle(next);
-  updateRenderModeLabels();
   updateProjectCardsLanguage();
 
   if (currentModalId && dom.modal && dom.modal.classList.contains('open')) {
-    renderModal(currentModalId);
+    renderModal(currentModalId, { autoplay: false, restoreMedia: true });
   }
 
   if (announce) announceLanguage(next);
@@ -340,17 +337,19 @@ const three = {
   camera: null,
   renderer: null,
   mesh: null,
-  overlay: null,
   geo: null,
   base: null,
   wireMat: null,
-  solidMat: null,
-  overlayMat: null,
   particles: null,
+  dust: null,
   cyanLight: null,
   violetLight: null,
   time: 0,
   lastNow: 0,
+  lastRender: 0,
+  rafId: 0,
+  running: false,
+  suspended: false,
   pointerX: 0,
   pointerY: 0,
   targetPointerX: 0,
@@ -361,6 +360,10 @@ const three = {
 };
 
 const TERRAIN_SIZE = 52;
+const WAVE_AMPLITUDE = 0.8;
+const WAVE_SPEED = 1;
+const FRAME_INTERVAL = 1000 / 30;
+const FRAME_TOLERANCE = 2;
 
 function buildTerrainGeometry(segments) {
   const geo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segments, segments);
@@ -395,15 +398,6 @@ function buildTerrainGeometry(segments) {
   return geo;
 }
 
-function updateMeshStats() {
-  if (dom.meshInfo) dom.meshInfo.textContent = state.grid + ' × ' + state.grid;
-  if (dom.trisInfo) {
-    const tris = state.grid * state.grid * 2;
-    dom.trisInfo.textContent = tris >= 1000 ? (tris / 1000).toFixed(1) + 'K' : String(tris);
-  }
-  if (dom.scopeGrid) dom.scopeGrid.textContent = state.grid + '²';
-}
-
 function makePoints(count, color, size, spread, depthOffset) {
   const positions = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -426,23 +420,35 @@ function makePoints(count, color, size, spread, depthOffset) {
 }
 
 function initThree() {
-  if (!window.THREE) {
-    setSceneOffline();
+  const canvas = document.getElementById('sim-canvas');
+
+  if (reducedMotion) {
+    enableStaticScene('reduced-motion');
+    bootBar.settle('scene');
     return;
   }
 
-  const canvas = document.getElementById('sim-canvas');
-  if (!canvas) return;
+  if (!window.THREE) {
+    enableStaticScene('no-three');
+    bootBar.settle('scene');
+    return;
+  }
+
+  if (!canvas) {
+    enableStaticScene('no-canvas');
+    bootBar.settle('scene');
+    return;
+  }
 
   try {
     const renderer = new THREE.WebGLRenderer({
       canvas: canvas,
-      antialias: true,
+      antialias: quality.tier !== 'low',
       alpha: true,
       powerPreference: 'high-performance'
     });
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.dpr));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setClearColor(0x000000, 0);
     if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -490,75 +496,87 @@ function initThree() {
       fog: false
     });
 
-    const solidMat = new THREE.MeshStandardMaterial({
-      color: 0x0a1620,
-      roughness: 0.34,
-      metalness: 0.86,
-      flatShading: true,
-      emissive: 0x061522,
-      emissiveIntensity: 1.15,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1
-    });
-
-    const overlayMat = wireMat.clone();
-    overlayMat.opacity = 0.16;
-
-    const mesh = new THREE.Mesh(geo, state.mode === 'solid' ? solidMat : wireMat);
+    const mesh = new THREE.Mesh(geo, wireMat);
     mesh.frustumCulled = false;
     scene.add(mesh);
 
-    const overlay = new THREE.Mesh(geo, overlayMat);
-    overlay.frustumCulled = false;
-    overlay.visible = state.mode === 'solid';
-    scene.add(overlay);
-
-    const particles = makePoints(220, 0x7df9ff, 0.075, 52, 0);
-    const dust = makePoints(120, 0x9d7bff, 0.1, 58, 6);
+    const particles = makePoints(quality.particles, 0x7df9ff, 0.075, 52, 0);
+    const dust = quality.dust > 0 ? makePoints(quality.dust, 0x9d7bff, 0.1, 58, 6) : null;
     scene.add(particles);
-    scene.add(dust);
+    if (dust) scene.add(dust);
 
     three.scene = scene;
     three.camera = camera;
     three.renderer = renderer;
     three.mesh = mesh;
-    three.overlay = overlay;
     three.geo = geo;
     three.base = geo.userData.base;
     three.wireMat = wireMat;
-    three.solidMat = solidMat;
-    three.overlayMat = overlayMat;
     three.particles = particles;
     three.dust = dust;
     three.cyanLight = cyanLight;
     three.violetLight = violetLight;
     three.ready = true;
 
-    updateMeshStats();
-    setRenderMode(state.mode);
-
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', onResize, { passive: true });
+    canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      console.warn('[Y3st] WebGL context lost. Switching to the static backdrop.');
+      enableStaticScene('context-lost');
+    }, false);
 
-    requestAnimationFrame(animateScene);
+    bootBar.settle('scene');
+    startSceneLoop();
   } catch (error) {
-    console.warn('[DEV//SIM] WebGL scene unavailable:', error);
-    setSceneOffline();
+    console.warn('[Y3st] WebGL scene unavailable:', error);
+    enableStaticScene('webgl-error');
+    bootBar.settle('scene');
   }
 }
 
-function setSceneOffline() {
+function enableStaticScene(reason) {
+  stopSceneLoop();
   three.ready = false;
-  if (dom.fpsValue) dom.fpsValue.textContent = 'OFF';
-  if (dom.fpsMini) dom.fpsMini.textContent = 'OFF';
-  if (dom.frameTime) dom.frameTime.textContent = 'NO GPU';
-  if (dom.meshInfo) dom.meshInfo.textContent = 'N/A';
-  if (dom.trisInfo) dom.trisInfo.textContent = 'N/A';
-  document.querySelectorAll('[data-render-mode]').forEach((button) => {
-    button.disabled = true;
-    button.style.opacity = '0.4';
+  document.documentElement.classList.add('scene-static');
+  if (reason) document.documentElement.dataset.scene = reason;
+}
+
+function startSceneLoop() {
+  if (!three.ready || three.running || three.suspended || document.hidden) return;
+  three.running = true;
+  three.lastNow = 0;
+  three.lastRender = 0;
+  three.rafId = window.requestAnimationFrame(animateScene);
+}
+
+function stopSceneLoop() {
+  three.running = false;
+  if (three.rafId) {
+    window.cancelAnimationFrame(three.rafId);
+    three.rafId = 0;
+  }
+  three.lastNow = 0;
+  three.lastRender = 0;
+}
+
+function pauseScene() {
+  three.suspended = true;
+  stopSceneLoop();
+}
+
+function resumeScene() {
+  three.suspended = false;
+  startSceneLoop();
+}
+
+function initSceneLifecycle() {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stopSceneLoop();
+    } else if (three.ready && !three.suspended) {
+      startSceneLoop();
+    }
   });
 }
 
@@ -568,7 +586,7 @@ function onResize() {
   const height = window.innerHeight;
   three.camera.aspect = width / height;
   three.camera.updateProjectionMatrix();
-  three.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+  three.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.dpr));
   three.renderer.setSize(width, height);
 }
 
@@ -578,7 +596,7 @@ function updateTerrain() {
   const base = three.base;
   const count = position.count;
   const t = three.time;
-  const amplitude = state.amplitude;
+  const amplitude = WAVE_AMPLITUDE;
 
   const mouseX = three.pointerX * 26;
   const mouseZ = -3 + three.pointerY * 16;
@@ -607,19 +625,22 @@ function updateTerrain() {
 }
 
 function animateScene(now) {
-  requestAnimationFrame(animateScene);
-  if (!three.ready || document.hidden) return;
+  if (!three.running) return;
+  three.rafId = window.requestAnimationFrame(animateScene);
+
+  if (!three.ready || document.hidden || three.suspended) return;
+  if (three.lastRender && now - three.lastRender < FRAME_INTERVAL - FRAME_TOLERANCE) return;
 
   const delta = three.lastNow ? Math.min((now - three.lastNow) / 1000, 0.06) : 0.016;
   three.lastNow = now;
+  three.lastRender = now;
 
-  const speed = reducedMotion ? 0 : state.speed;
-  three.time += delta * speed;
+  three.time += delta * WAVE_SPEED;
 
-  three.pointerX = lerp(three.pointerX, three.targetPointerX, 0.05);
-  three.pointerY = lerp(three.pointerY, three.targetPointerY, 0.05);
-  three.pointerAmount = lerp(three.pointerAmount, three.pointerTargetAmount, 0.04);
-  three.scroll = lerp(three.scroll, state.scrollTarget, 0.055);
+  three.pointerX = lerp(three.pointerX, three.targetPointerX, 0.09);
+  three.pointerY = lerp(three.pointerY, three.targetPointerY, 0.09);
+  three.pointerAmount = lerp(three.pointerAmount, three.pointerTargetAmount, 0.07);
+  three.scroll = lerp(three.scroll, state.scrollTarget, 0.1);
 
   updateTerrain();
 
@@ -648,130 +669,11 @@ function animateScene(now) {
   }
 
   three.renderer.render(three.scene, three.camera);
-
-  updateFPS(now);
   updateCoordinates();
 }
 
-function rebuildTerrain(segments) {
-  state.grid = segments;
-  updateMeshStats();
-  updateUILabels();
-
-  if (!three.ready) return;
-
-  const oldGeo = three.geo;
-  const geo = buildTerrainGeometry(segments);
-  three.geo = geo;
-  three.base = geo.userData.base;
-  three.mesh.geometry = geo;
-  three.overlay.geometry = geo;
-  oldGeo.dispose();
-}
-
-function setRenderMode(mode) {
-  state.mode = mode === 'solid' ? 'solid' : 'wireframe';
-
-  document.querySelectorAll('[data-render-mode]').forEach((button) => {
-    button.classList.toggle('active', button.dataset.renderMode === state.mode);
-  });
-
-  updateRenderModeLabels();
-
-  if (!three.ready) return;
-  three.mesh.material = state.mode === 'solid' ? three.solidMat : three.wireMat;
-  three.overlay.visible = state.mode === 'solid';
-}
-
 /* ------------------------------------------------------------
-   3. LIVE FPS TELEMETRY
-   ------------------------------------------------------------ */
-
-const fpsData = {
-  frames: 0,
-  last: 0,
-  samples: []
-};
-
-function updateFPS(now) {
-  fpsData.frames++;
-
-  if (!fpsData.last) {
-    fpsData.last = now;
-    return;
-  }
-
-  const elapsed = now - fpsData.last;
-  if (elapsed < 500) return;
-
-  const fps = Math.round((fpsData.frames * 1000) / elapsed);
-  fpsData.frames = 0;
-  fpsData.last = now;
-
-  fpsData.samples.push(fps);
-  if (fpsData.samples.length > 42) fpsData.samples.shift();
-
-  if (dom.fpsValue) dom.fpsValue.textContent = String(fps);
-  if (dom.fpsMini) dom.fpsMini.textContent = String(fps);
-  if (dom.frameTime) dom.frameTime.textContent = (1000 / Math.max(fps, 1)).toFixed(1) + ' ms';
-
-  drawFPSGraph();
-}
-
-function drawFPSGraph() {
-  const canvas = dom.fpsGraph;
-  if (!canvas) return;
-
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const width = canvas.clientWidth || 272;
-  const height = 44;
-
-  if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-  }
-
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
-
-  ctx.strokeStyle = 'rgba(125, 249, 255, 0.08)';
-  ctx.lineWidth = 1;
-  for (let y = 11; y < height; y += 11) {
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(width, y + 0.5);
-    ctx.stroke();
-  }
-
-  const samples = fpsData.samples;
-  const maxFPS = 120;
-  const barSlot = width / 42;
-
-  for (let i = 0; i < samples.length; i++) {
-    const value = clamp(samples[i] / maxFPS, 0, 1);
-    const barHeight = Math.max(1, value * (height - 9));
-    const alpha = 0.18 + (i / Math.max(samples.length - 1, 1)) * 0.68;
-    ctx.fillStyle = i === samples.length - 1
-      ? 'rgba(125, 249, 255, 0.95)'
-      : 'rgba(0, 240, 255, ' + alpha.toFixed(3) + ')';
-    ctx.fillRect(i * barSlot + 1, height - barHeight - 4, Math.max(1, barSlot - 1.5), barHeight);
-  }
-
-  const targetY = height - (60 / maxFPS) * (height - 9) - 4;
-  ctx.strokeStyle = 'rgba(167, 139, 250, 0.4)';
-  ctx.setLineDash([3, 3]);
-  ctx.beginPath();
-  ctx.moveTo(0, targetY);
-  ctx.lineTo(width, targetY);
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-/* ------------------------------------------------------------
-   4. HUD: SCROLL, COORDINATES
+   3. HUD: SCROLL, COORDINATES
    ------------------------------------------------------------ */
 
 function initScroll() {
@@ -814,127 +716,7 @@ function initPointer() {
 }
 
 /* ------------------------------------------------------------
-   5. INSPECTOR + LAB CONTROLS
-   ------------------------------------------------------------ */
-
-function updateUILabels() {
-  if (dom.forceRange && dom.forceValue) {
-    dom.forceValue.textContent = dom.forceRange.value;
-  }
-  if (dom.forceRange && dom.scopeAmp) {
-    dom.scopeAmp.textContent = (Number(dom.forceRange.value) / 100).toFixed(2);
-  }
-  if (dom.countRange && dom.countValue) {
-    dom.countValue.textContent = dom.countRange.value + ' × ' + dom.countRange.value;
-  }
-  if (dom.countRange && dom.scopeGrid) {
-    dom.scopeGrid.textContent = dom.countRange.value + '²';
-  }
-  if (dom.waveSpeed && dom.waveSpeedValue) {
-    dom.waveSpeedValue.textContent = state.speed.toFixed(2) + '×';
-  }
-  updateMeshStats();
-}
-
-function applyAmplitude(rawValue) {
-  const raw = clamp(Number(rawValue), 0, 100);
-  state.amplitude = 0.15 + (raw / 100) * 1.3;
-  if (dom.forceValue) dom.forceValue.textContent = String(raw);
-  if (dom.scopeAmp) dom.scopeAmp.textContent = (raw / 100).toFixed(2);
-}
-
-function setInspectorCollapsed(collapsed) {
-  if (!dom.inspector) return;
-  dom.inspector.classList.toggle('collapsed', collapsed);
-  if (dom.inspectorToggle) {
-    dom.inspectorToggle.setAttribute('aria-expanded', String(!collapsed));
-  }
-  if (dom.inspectorBody) {
-    dom.inspectorBody.setAttribute('aria-hidden', String(collapsed));
-    if ('inert' in dom.inspectorBody) dom.inspectorBody.inert = collapsed;
-  }
-}
-
-function initInspector() {
-  if (dom.inspectorToggle) {
-    setInspectorCollapsed(window.innerWidth < 1760 || !finePointer);
-
-    dom.inspectorToggle.addEventListener('click', () => {
-      setInspectorCollapsed(!dom.inspector.classList.contains('collapsed'));
-    });
-  }
-
-  document.querySelectorAll('[data-render-mode]').forEach((button) => {
-    button.addEventListener('click', () => setRenderMode(button.dataset.renderMode));
-  });
-
-  if (dom.waveSpeed) {
-    dom.waveSpeed.addEventListener('input', () => {
-      state.speed = Number(dom.waveSpeed.value) / 100;
-      if (dom.waveSpeedValue) dom.waveSpeedValue.textContent = state.speed.toFixed(2) + '×';
-    });
-  }
-
-  document.addEventListener('keydown', (event) => {
-    const tag = document.activeElement && document.activeElement.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.metaKey || event.ctrlKey) return;
-    if (event.key.toLowerCase() === 'i' && event.altKey && dom.inspector) {
-      setInspectorCollapsed(!dom.inspector.classList.contains('collapsed'));
-    }
-  });
-}
-
-function initLab() {
-  if (dom.forceRange) {
-    dom.forceRange.addEventListener('input', () => applyAmplitude(dom.forceRange.value));
-  }
-
-  let densityTimer = 0;
-  if (dom.countRange) {
-    dom.countRange.addEventListener('input', () => {
-      const segments = clamp(Number(dom.countRange.value), 40, 130);
-      if (dom.countValue) dom.countValue.textContent = segments + ' × ' + segments;
-      if (dom.scopeGrid) dom.scopeGrid.textContent = segments + '²';
-
-      window.clearTimeout(densityTimer);
-      densityTimer = window.setTimeout(() => rebuildTerrain(segments), 130);
-    });
-  }
-
-  if (dom.resetSim) {
-    dom.resetSim.addEventListener('click', () => {
-      const previousGrid = state.grid;
-      window.clearTimeout(densityTimer);
-
-      if (dom.forceRange) dom.forceRange.value = '50';
-      applyAmplitude(50);
-
-      if (dom.countRange) dom.countRange.value = '90';
-      if (dom.countValue) dom.countValue.textContent = '90 × 90';
-      if (dom.scopeGrid) dom.scopeGrid.textContent = '90²';
-
-      state.speed = 1;
-      if (dom.waveSpeed) dom.waveSpeed.value = '100';
-      if (dom.waveSpeedValue) dom.waveSpeedValue.textContent = '1.00×';
-
-      setRenderMode('wireframe');
-      three.time = 0;
-
-      if (previousGrid !== 90) {
-        rebuildTerrain(90);
-      } else {
-        state.grid = 90;
-      }
-      updateUILabels();
-    });
-  }
-
-  if (dom.forceRange) applyAmplitude(dom.forceRange.value);
-  updateUILabels();
-}
-
-/* ------------------------------------------------------------
-   6. PROJECT LIBRARY (projects.json)
+   4. PROJECT LIBRARY (projects.json)
    ------------------------------------------------------------ */
 
 const PROJECTS_URL = 'projects.json';
@@ -1050,7 +832,7 @@ async function loadProjectLibrary() {
     projectLibrary.categories = [];
     projectLibrary.projects = [];
     projectLibrary.byId = new Map();
-    console.warn('[DEV//SIM] No se pudo cargar projects.json:', error);
+    console.warn('[Y3st] No se pudo cargar projects.json:', error);
     return false;
   } finally {
     window.clearTimeout(timeout);
@@ -1058,7 +840,7 @@ async function loadProjectLibrary() {
 }
 
 /* ------------------------------------------------------------
-   6B. PROJECT FILTERS
+   4B. PROJECT FILTERS
    ------------------------------------------------------------ */
 
 function updateFilterLabels() {
@@ -1135,7 +917,7 @@ function initFilters() {
 }
 
 /* ------------------------------------------------------------
-   6C. PROJECT CARDS
+   4C. PROJECT CARDS
    ------------------------------------------------------------ */
 
 function createGenericArtwork(project) {
@@ -1264,6 +1046,21 @@ function renderProjects() {
 
   updateProjectTotal();
   applyProjectFilter(state.filter, { refresh: false });
+  bindProjectReveals();
+}
+
+function bindProjectReveals() {
+  const cards = document.querySelectorAll('.bento-grid .card');
+  if (!cards.length) return;
+
+  if (window.gsap && window.ScrollTrigger && !reducedMotion) {
+    initCardReveals();
+    window.ScrollTrigger.refresh();
+    return;
+  }
+
+  cards.forEach((card) => card.classList.add('is-revealed'));
+  initTiltAll();
 }
 
 function updateProjectCardsLanguage() {
@@ -1303,37 +1100,278 @@ function updateProjectCardsLanguage() {
 }
 
 /* ------------------------------------------------------------
-   6D. PROJECT MODAL
+   4D. PROJECT MODAL
    ------------------------------------------------------------ */
 
 let lastFocusedElement = null;
+
+function normalizeMediaVideo(video, lang) {
+  if (!video || typeof video !== 'object') return null;
+  const src = safeURL(video.src);
+  if (!src) return null;
+
+  const type = typeof video.type === 'string' && /^video\/[a-z0-9.+-]+$/i.test(video.type.trim())
+    ? video.type.trim()
+    : 'video/mp4';
+
+  return {
+    src,
+    poster: safeURL(video.poster),
+    type,
+    duration: typeof video.duration === 'string' ? video.duration.trim() : '',
+    caption: localized(video.caption, lang)
+  };
+}
+
+function normalizeGalleryItem(item, lang) {
+  if (!item || typeof item !== 'object') return null;
+  const src = safeURL(item.src);
+  if (!src) return null;
+
+  const caption = localized(item.caption, lang);
+  return {
+    src,
+    caption,
+    alt: localized(item.alt, lang) || caption
+  };
+}
+
+function normalizeSheetRows(rows, fields, lang) {
+  if (!Array.isArray(rows)) return [];
+
+  return rows
+    .map((row) => {
+      if (!row || typeof row !== 'object') return null;
+      const entry = {};
+      fields.forEach((field) => {
+        entry[field] = localized(row[field], lang);
+      });
+      return entry;
+    })
+    .filter((entry) => entry && fields.every((field) => entry[field]));
+}
 
 function getProjectDetails(id) {
   const project = projectLibrary.byId.get(id);
   if (!project) return null;
 
   const lang = state.lang === 'en' ? 'en' : 'es';
-  const details = project.details[lang] || project.details.es || project.details.en || {};
+  const details = project.details
+    ? (project.details[lang] || project.details.es || project.details.en || {})
+    : {};
+  const media = project.media && typeof project.media === 'object' ? project.media : {};
+  const sheet = project.sheet && typeof project.sheet === 'object' ? project.sheet : {};
+  const video = normalizeMediaVideo(media.video, lang);
+  const gallery = Array.isArray(media.gallery)
+    ? media.gallery.map((item) => normalizeGalleryItem(item, lang)).filter(Boolean)
+    : [];
 
   return {
     title: localized(project.title, lang),
     tech: localized(project.tech, lang),
+    description: localized(project.description, lang),
+    category: categoryLabel(project.category, lang).toUpperCase(),
+    mediaCode: project.mediaCode || '',
+    specs: Array.isArray(project.specs) ? project.specs.map((spec) => localized(spec, lang)) : [],
     challenge: localized(details.challenge, lang),
     solution: localized(details.solution, lang),
-    metrics: localized(details.metrics, lang)
+    metrics: localized(details.metrics, lang),
+    eyebrow: localized(sheet.eyebrow, lang),
+    overview: localized(sheet.overview, lang),
+    note: localized(sheet.note, lang),
+    video,
+    gallery,
+    facts: normalizeSheetRows(sheet.facts, ['label', 'value'], lang),
+    features: normalizeSheetRows(sheet.features, ['title', 'text'], lang),
+    techRows: normalizeSheetRows(sheet.tech, ['label', 'value'], lang),
+    hasMedia: Boolean(video || gallery.length)
   };
 }
 
-function renderModal(id) {
+function pauseModalMedia() {
+  if (!dom.modalBody) return;
+
+  dom.modalBody.querySelectorAll('video').forEach((video) => {
+    if (!video.paused) {
+      try {
+        video.pause();
+      } catch (error) {
+        /* Ignore media teardown errors while the sheet is re-rendered. */
+      }
+    }
+  });
+}
+
+function renderSheetSectionHead(label, aside) {
+  return '<div class="sheet-section-head"><h4>' + escapeHTML(label) + '</h4>' +
+    (aside ? '<span>' + escapeHTML(aside) + '</span>' : '') +
+    '</div>';
+}
+
+function renderSheetVideo(video, data, allowAutoplay) {
+  if (!video) return '';
+
+  const poster = video.poster ? ' poster="' + escapeHTML(video.poster) + '"' : '';
+  const autoplay = allowAutoplay && !reducedMotion ? ' autoplay' : '';
+  const duration = video.duration
+    ? '<span class="sheet-media-duration">' + escapeHTML(video.duration) + '</span>'
+    : '';
+  const caption = video.caption
+    ? '<figcaption class="sheet-media-caption">' + escapeHTML(video.caption) + '</figcaption>'
+    : '';
+
+  return [
+    '<figure class="sheet-media">',
+    '  <div class="sheet-media-bar">',
+    '    <span class="sheet-media-tag">' + escapeHTML(t('modal.trailerTag')) + '</span>',
+    duration,
+    '  </div>',
+    '  <video class="sheet-video" controls playsinline muted loop' + autoplay + ' preload="metadata"' + poster +
+      ' aria-label="' + escapeHTML(data.title + ' — ' + t('modal.trailer')) + '">',
+    '    <source src="' + escapeHTML(video.src) + '" type="' + escapeHTML(video.type) + '">',
+    '    <p class="sheet-video-fallback">' + escapeHTML(t('modal.videoFallback')) +
+      ' <a href="' + escapeHTML(video.src) + '" download>' + escapeHTML(t('modal.downloadVideo')) + '</a></p>',
+    '  </video>',
+    caption,
+    '</figure>'
+  ].join('\n');
+}
+
+function renderSheetGallery(gallery) {
+  if (!gallery.length) return '';
+
+  const figures = gallery.map((item, index) => [
+    '<figure class="sheet-shot">',
+    '  <div class="sheet-shot-frame"><img src="' + escapeHTML(item.src) + '" alt="' + escapeHTML(item.alt) +
+      '" width="1280" height="720" loading="lazy" decoding="async"></div>',
+    '  <figcaption><span class="sheet-shot-index">' + String(index + 1).padStart(2, '0') + '</span><span>' +
+      escapeHTML(item.caption) + '</span></figcaption>',
+    '</figure>'
+  ].join('')).join('');
+
+  return '<section class="sheet-section sheet-section--gallery">' +
+    renderSheetSectionHead(t('modal.gallery'), String(gallery.length).padStart(2, '0') + ' ' + t('modal.shots')) +
+    '<div class="sheet-gallery">' + figures + '</div>' +
+    '</section>';
+}
+
+function renderRichSheet(data, allowAutoplay) {
+  const tags = data.specs
+    .map((spec) => '<span>' + escapeHTML(spec) + '</span>')
+    .join('');
+
+  const facts = data.facts.map((fact) => (
+    '<div class="sheet-fact"><dt>' + escapeHTML(fact.label) + '</dt><dd>' + escapeHTML(fact.value) + '</dd></div>'
+  )).join('');
+
+  const summaryParts = [];
+  if (data.overview) {
+    summaryParts.push(
+      '<section class="sheet-overview">' + renderSheetSectionHead(t('modal.overview')) +
+      '<p>' + escapeHTML(data.overview) + '</p></section>'
+    );
+  }
+  if (facts) {
+    summaryParts.push(
+      '<aside class="sheet-facts-panel">' + renderSheetSectionHead(t('modal.facts')) +
+      '<dl class="sheet-facts">' + facts + '</dl></aside>'
+    );
+  }
+
+  const features = data.features.map((feature) => (
+    '<article class="sheet-feature"><h5>' + escapeHTML(feature.title) + '</h5><p>' +
+    escapeHTML(feature.text) + '</p></article>'
+  )).join('');
+
+  const techRows = data.techRows.map((row) => (
+    '<div class="sheet-tech-row"><dt>' + escapeHTML(row.label) + '</dt><dd>' + escapeHTML(row.value) + '</dd></div>'
+  )).join('');
+
+  return [
+    renderSheetVideo(data.video, data, allowAutoplay),
+    '<div class="sheet-inner">',
+    '  <header class="sheet-head">',
+    '    <div class="sheet-eyebrow">',
+    '      <span class="meta"><span class="meta-dot"></span>' + escapeHTML(data.tech) + '</span>',
+    '      <span class="sheet-code">' + escapeHTML(data.mediaCode) + '</span>',
+    '    </div>',
+    '    <h3 id="modalTitle">' + escapeHTML(data.title) + '</h3>',
+    data.eyebrow ? '    <p class="sheet-kicker">' + escapeHTML(data.eyebrow) + '</p>' : '',
+    data.description ? '    <p class="sheet-lede">' + escapeHTML(data.description) + '</p>' : '',
+    tags ? '    <div class="sheet-tags">' + tags + '</div>' : '',
+    '  </header>',
+    renderSheetGallery(data.gallery),
+    summaryParts.length
+      ? '<div class="sheet-summary' + (summaryParts.length === 1 ? ' sheet-summary--single' : '') + '">' +
+        summaryParts.join('') + '</div>'
+      : '',
+    features
+      ? '<section class="sheet-section">' + renderSheetSectionHead(t('modal.features')) +
+        '<div class="sheet-features">' + features + '</div></section>'
+      : '',
+    techRows
+      ? '<section class="sheet-section">' + renderSheetSectionHead(t('modal.techSheet')) +
+        '<dl class="sheet-tech">' + techRows + '</dl></section>'
+      : '',
+    data.challenge || data.solution || data.metrics
+      ? '<section class="sheet-section sheet-section--deep">' +
+        renderSheetSectionHead(t('modal.deepDive')) +
+        (data.challenge
+          ? '<div class="modal-field"><strong>' + escapeHTML(t('modal.challenge')) + '</strong><p>' +
+            escapeHTML(data.challenge) + '</p></div>'
+          : '') +
+        (data.solution
+          ? '<div class="modal-field"><strong>' + escapeHTML(t('modal.solution')) + '</strong><p>' +
+            escapeHTML(data.solution) + '</p></div>'
+          : '') +
+        (data.metrics
+          ? '<div class="modal-result"><span>' + escapeHTML(t('modal.result')) + '</span>' +
+            escapeHTML(data.metrics) + '</div>'
+          : '') +
+        '</section>'
+      : '',
+    data.note ? '<p class="sheet-note">' + escapeHTML(data.note) + '</p>' : '',
+    '</div>'
+  ].join('\n');
+}
+
+function renderModal(id, options) {
   const data = getProjectDetails(id);
   if (!data || !dom.modalBody) return false;
 
-  dom.modalBody.innerHTML =
-    '<span class="meta"><span class="meta-dot"></span>' + escapeHTML(data.tech) + '</span>' +
-    '<h3 id="modalTitle">' + escapeHTML(data.title) + '</h3>' +
-    '<div class="modal-field"><strong>' + escapeHTML(t('modal.challenge')) + '</strong><p>' + escapeHTML(data.challenge) + '</p></div>' +
-    '<div class="modal-field"><strong>' + escapeHTML(t('modal.solution')) + '</strong><p>' + escapeHTML(data.solution) + '</p></div>' +
-    '<div class="modal-result"><span>' + escapeHTML(t('modal.result')) + '</span>' + escapeHTML(data.metrics) + '</div>';
+  const settings = options || {};
+  const previousVideo = dom.modalBody.querySelector('video');
+  const previousTime = previousVideo ? previousVideo.currentTime : 0;
+  const restoreMedia = Boolean(settings.restoreMedia && previousVideo);
+  const allowAutoplay = settings.autoplay !== undefined ? settings.autoplay : !reducedMotion;
+
+  pauseModalMedia();
+
+  dom.modalBody.innerHTML = data.hasMedia
+    ? renderRichSheet(data, allowAutoplay)
+    : '<span class="meta"><span class="meta-dot"></span>' + escapeHTML(data.tech) + '</span>' +
+      '<h3 id="modalTitle">' + escapeHTML(data.title) + '</h3>' +
+      '<div class="modal-field"><strong>' + escapeHTML(t('modal.challenge')) + '</strong><p>' + escapeHTML(data.challenge) + '</p></div>' +
+      '<div class="modal-field"><strong>' + escapeHTML(t('modal.solution')) + '</strong><p>' + escapeHTML(data.solution) + '</p></div>' +
+      '<div class="modal-result"><span>' + escapeHTML(t('modal.result')) + '</span>' + escapeHTML(data.metrics) + '</div>';
+
+  if (dom.modal) dom.modal.classList.toggle('modal--rich', data.hasMedia);
+
+  if (restoreMedia) {
+    const video = dom.modalBody.querySelector('video');
+    if (video) {
+      const restorePosition = () => {
+        try {
+          video.currentTime = previousTime;
+        } catch (error) {
+          /* Some browsers reject seeks before metadata; the video stays paused. */
+        }
+        video.pause();
+      };
+      if (video.readyState >= 1) restorePosition();
+      else video.addEventListener('loadedmetadata', restorePosition, { once: true });
+    }
+  }
 
   return true;
 }
@@ -1348,6 +1386,10 @@ function openModal(id) {
 
   dom.modal.classList.add('open');
   document.body.style.overflow = 'hidden';
+  pauseScene();
+
+  const content = dom.modal.querySelector('.modal-content');
+  if (content) content.scrollTop = 0;
 
   const closeButton = dom.modal.querySelector('.close-modal');
   if (closeButton) {
@@ -1355,7 +1397,6 @@ function openModal(id) {
   }
 
   if (window.gsap && !reducedMotion) {
-    const content = dom.modal.querySelector('.modal-content');
     window.gsap.fromTo(dom.modal, { opacity: 0 }, { opacity: 1, duration: 0.28, ease: 'power2.out' });
     if (content) {
       window.gsap.fromTo(
@@ -1369,9 +1410,11 @@ function openModal(id) {
 
 function closeModal() {
   if (!dom.modal) return;
+  pauseModalMedia();
   dom.modal.classList.remove('open');
   document.body.style.overflow = '';
   currentModalId = null;
+  resumeScene();
 
   if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
     lastFocusedElement.focus({ preventScroll: true });
@@ -1396,7 +1439,7 @@ function initModal() {
     if (event.key === 'Tab') {
       const focusable = Array.from(
         dom.modal.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button, [href], input, select, textarea, video[controls], [tabindex]:not([tabindex="-1"])'
         )
       ).filter((element) => !element.disabled && element.getClientRects().length > 0);
 
@@ -1414,13 +1457,17 @@ function initModal() {
       }
     }
   });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseModalMedia();
+  });
 }
 
 window.openModal = openModal;
 window.closeModal = closeModal;
 
 /* ------------------------------------------------------------
-   7. GSAP ENTRANCE / SLOW-UP / SCRAMBLE / TILT
+   5. GSAP ENTRANCE / SLOW-UP / SCRAMBLE / TILT
    ------------------------------------------------------------ */
 
 function runScan(card) {
@@ -1449,7 +1496,7 @@ function initTilt(card) {
   window.VanillaTilt.init(card, {
     max: Number(card.dataset.tiltMax) || 6,
     speed: 900,
-    glare: true,
+    glare: quality.tier !== 'low',
     'max-glare': Number(card.dataset.tiltMaxGlare) || 0.16,
     scale: 1.012,
     perspective: 1200,
@@ -1487,52 +1534,52 @@ function finishCardReveal(card) {
 function animateHero() {
   const gsap = window.gsap;
   const content = document.querySelector('.hero-content');
-  const visual = document.querySelector('.hero-visual');
   const footer = document.querySelector('.hero-footer');
   const title = document.querySelector('.hero-title');
   if (!content) return;
 
   const children = Array.from(content.children);
 
-  gsap.set(children, { opacity: 0, y: 45 });
-  if (visual) gsap.set(visual, { opacity: 0, x: 26 });
+  gsap.set(children, { opacity: 0, y: 30 });
   if (footer) gsap.set(footer, { opacity: 0, y: 16 });
 
-  const timeline = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 0.12 });
+  const timeline = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 0.15 });
 
   timeline.to(children, {
     opacity: 1,
     y: 0,
-    duration: 0.95,
-    stagger: 0.09,
+    duration: 1,
+    stagger: 0.1,
     clearProps: 'transform'
   }, 0);
 
-  if (title) {
+  if (title && quality.tier !== 'low') {
     timeline.fromTo(title,
-      { filter: 'blur(8px)' },
-      { filter: 'blur(0px)', duration: 1.2, ease: 'power2.out', clearProps: 'filter' },
+      { filter: 'blur(10px)' },
+      { filter: 'blur(0px)', duration: 1.35, ease: 'power2.out', clearProps: 'filter' },
       0.05
     );
   }
 
-  if (visual) {
-    timeline.to(visual, { opacity: 1, x: 0, duration: 1.15, ease: 'power3.out' }, 0.3);
-  }
-
   if (footer) {
-    timeline.to(footer, { opacity: 1, y: 0, duration: 0.8, ease: 'power2.out' }, 0.55);
+    timeline.to(footer, { opacity: 1, y: 0, duration: 0.9, ease: 'power2.out' }, 0.55);
   }
 }
 
-function initScrollReveals() {
+function initCardReveals() {
+  if (cardRevealsReady) return;
+
   const gsap = window.gsap;
   const ScrollTrigger = window.ScrollTrigger;
   const cards = gsap.utils.toArray('.bento-grid .card');
-  const revealElements = gsap.utils.toArray('[data-reveal]');
+  if (!cards.length) return;
+  cardRevealsReady = true;
 
-  gsap.set(cards, { y: 45, opacity: 0, filter: 'blur(6px)' });
-  gsap.set(revealElements, { y: 45, opacity: 0, filter: 'blur(6px)' });
+  const useFilter = quality.tier !== 'low';
+
+  gsap.set(cards, useFilter
+    ? { y: 45, opacity: 0, filter: 'blur(6px)' }
+    : { y: 45, opacity: 0 });
 
   ScrollTrigger.batch(cards, {
     start: 'top 88%',
@@ -1552,15 +1599,17 @@ function initScrollReveals() {
         timeline.to(card, {
           y: 0,
           opacity: 1,
-          filter: 'blur(0px)',
           duration: 1.05,
-          ease: 'power3.out'
+          ease: 'power3.out',
+          ...(useFilter ? { filter: 'blur(0px)' } : {})
         }, 0);
 
         if (media) {
           timeline.fromTo(media,
-            { y: 14, filter: 'blur(4px)' },
-            { y: 0, filter: 'blur(0px)', duration: 1.2, ease: 'power3.out' },
+            useFilter ? { y: 14, filter: 'blur(4px)' } : { y: 14 },
+            useFilter
+              ? { y: 0, filter: 'blur(0px)', duration: 1.2, ease: 'power3.out' }
+              : { y: 0, duration: 1.2, ease: 'power3.out' },
             0.04
           );
         }
@@ -1577,6 +1626,17 @@ function initScrollReveals() {
       });
     }
   });
+}
+
+function initScrollReveals() {
+  const gsap = window.gsap;
+  const ScrollTrigger = window.ScrollTrigger;
+  const revealElements = gsap.utils.toArray('[data-reveal]');
+  const useFilter = quality.tier !== 'low';
+
+  gsap.set(revealElements, useFilter
+    ? { y: 45, opacity: 0, filter: 'blur(6px)' }
+    : { y: 45, opacity: 0 });
 
   ScrollTrigger.batch(revealElements, {
     start: 'top 90%',
@@ -1586,10 +1646,10 @@ function initScrollReveals() {
       gsap.to(batch, {
         y: 0,
         opacity: 1,
-        filter: 'blur(0px)',
         duration: 1,
         ease: 'power3.out',
         stagger: 0.1,
+        ...(useFilter ? { filter: 'blur(0px)' } : {}),
         onComplete: () => {
           batch.forEach((element) => {
             element.classList.add('is-revealed');
@@ -1609,107 +1669,12 @@ function revealEverything() {
   initTiltAll();
 }
 
-function initScramble() {
-  const title = document.getElementById('heroTitle');
-  if (!title || title.dataset.scrambled === '1') return;
-  title.dataset.scrambled = '1';
-
-  const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      return node.nodeValue && node.nodeValue.trim().length > 0
-        ? NodeFilter.FILTER_ACCEPT
-        : NodeFilter.FILTER_REJECT;
-    }
-  });
-
-  const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
-  if (!nodes.length) return;
-
-  const originals = nodes.map((node) => node.nodeValue);
-  const startIndices = [];
-  let totalChars = 0;
-
-  originals.forEach((text) => {
-    startIndices.push(totalChars);
-    totalChars += text.length;
-  });
-
-  const ariaLabel = title.textContent.replace(/\s+/g, ' ').trim();
-  title.setAttribute('aria-label', ariaLabel);
-
-  if (reducedMotion) return;
-
-  const glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/[]{}=+*^?#$%&';
-  const startTime = performance.now() + 380;
-  const revealWindow = 1250;
-  let frameId = 0;
-  let aborted = false;
-
-  scrambleAbort = () => {
-    aborted = true;
-    window.cancelAnimationFrame(frameId);
-    nodes.forEach((node, index) => {
-      node.nodeValue = originals[index];
-    });
-    scrambleAbort = null;
-  };
-
-  function frame(now) {
-    if (aborted) return;
-
-    const elapsed = now - startTime;
-    let finished = true;
-
-    nodes.forEach((node, nodeIndex) => {
-      const original = originals[nodeIndex];
-      let output = '';
-
-      for (let i = 0; i < original.length; i++) {
-        const character = original[i];
-
-        if (character === ' ' || character === '\n' || character === '\t') {
-          output += character;
-          continue;
-        }
-
-        const globalIndex = startIndices[nodeIndex] + i;
-        const revealAt = (globalIndex / Math.max(totalChars - 1, 1)) * revealWindow + 160;
-
-        if (elapsed >= revealAt) {
-          output += character;
-        } else {
-          finished = false;
-          const glyphIndex = (globalIndex * 13 + Math.floor(now / 42) + i * 7) % glyphs.length;
-          output += glyphs[glyphIndex];
-        }
-      }
-
-      node.nodeValue = output;
-    });
-
-    if (elapsed < 0) finished = false;
-
-    if (!finished) {
-      frameId = requestAnimationFrame(frame);
-    } else {
-      nodes.forEach((node, index) => {
-        node.nodeValue = originals[index];
-      });
-      scrambleAbort = null;
-    }
-  }
-
-  frameId = requestAnimationFrame(frame);
-}
-
 function initAnimations() {
   const hasGSAP = !!window.gsap;
   const hasScrollTrigger = hasGSAP && !!window.ScrollTrigger;
 
   if (!hasGSAP || reducedMotion) {
     revealEverything();
-    if (!reducedMotion) window.setTimeout(initScramble, 300);
     window.__revealReady = true;
     return;
   }
@@ -1731,41 +1696,85 @@ function initAnimations() {
       initTiltAll();
     }
 
-    window.setTimeout(initScramble, 480);
     window.__revealReady = true;
   } catch (error) {
-    console.warn('[DEV//SIM] Entrance animation fallback:', error);
+    console.warn('[Y3st] Entrance animation fallback:', error);
     revealEverything();
-    window.setTimeout(initScramble, 300);
     window.__revealReady = true;
   }
 }
 
 /* ------------------------------------------------------------
-   BOOT
+   BOOT PROGRESS
    ------------------------------------------------------------ */
 
-async function init() {
-  window.__revealReady = true;
+const bootBar = (() => {
+  const element = document.querySelector('.load-bar');
+  const root = document.documentElement;
+  const start = typeof window.__bootStart === 'number' ? window.__bootStart : 0;
+  const minVisible = 500;
+  const fadeMs = 420;
+  const pending = new Set(['scene', 'projects']);
+  let finished = false;
+  let cleanupTimer = 0;
+  let watchdogTimer = 0;
 
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    window.clearTimeout(cleanupTimer);
+    window.clearTimeout(watchdogTimer);
+
+    const wasVisible = element
+      && root.classList.contains('is-booting')
+      && performance.now() - start >= minVisible
+      && Number(window.getComputedStyle(element).opacity) > 0.9;
+
+    if (!element || !wasVisible) {
+      root.classList.remove('is-booting');
+      return;
+    }
+
+    element.classList.add('is-done');
+    cleanupTimer = window.setTimeout(() => {
+      element.classList.remove('is-done');
+      root.classList.remove('is-booting');
+    }, fadeMs + 80);
+  };
+
+  const settle = (stage) => {
+    pending.delete(stage);
+    if (!pending.size) finish();
+  };
+
+  /* Never let a stalled resource keep the loading bar on screen. */
+  watchdogTimer = window.setTimeout(finish, 6500);
+
+  return { settle, finish };
+})();
+
+async function init() {
   try {
-    await loadProjectLibrary();
+    /* Paint the page first; the project library arrives a beat later. */
     initI18n();
-    renderFilters();
-    renderProjects();
     initPointer();
     initScroll();
+    initSceneLifecycle();
     initThree();
-    initInspector();
-    initLab();
-    initFilters();
     initModal();
-    drawFPSGraph();
     initAnimations();
+
+    await loadProjectLibrary();
+    renderFilters();
+    renderProjects();
+    initFilters();
+    bootBar.settle('projects');
   } catch (error) {
-    console.warn('[DEV//SIM] Initialization fallback:', error);
+    console.warn('[Y3st] Initialization fallback:', error);
+    enableStaticScene('init-error');
     revealEverything();
     window.__revealReady = true;
+    bootBar.finish();
   }
 }
 

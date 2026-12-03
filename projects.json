@@ -172,6 +172,287 @@
           "metrics": "Constant 120 FPS at 1440p with 100,000 active instances."
         }
       }
+    },
+    {
+      "id": "demo-neon-drift",
+      "category": "videojuegos",
+      "layout": "wide",
+      "visual": "racer",
+      "mediaCode": "DEMO.04",
+      "engine": "UNITY",
+      "tech": "Unity • C# • DOTS • URP",
+      "tags": {
+        "es": "VIDEOJUEGO // RACING",
+        "en": "GAME // RACING"
+      },
+      "preview": {
+        "es": "PROTOTIPO JUGABLE",
+        "en": "PLAYABLE PROTOTYPE"
+      },
+      "title": {
+        "es": "Neon Drift: Circuito Cero",
+        "en": "Neon Drift: Circuit Zero"
+      },
+      "description": {
+        "es": "Racing antigravedad arcade con derrapes vectoriales, circuitos modulares y duelos contrarreloj contra tu mejor vuelta.",
+        "en": "Arcade anti-gravity racing with vector drifting, modular circuits and time-attack duels against your best lap."
+      },
+      "media": {
+        "video": {
+          "src": "./assets/neon-drift/trailer.mp4",
+          "poster": "./assets/neon-drift/poster.webp",
+          "type": "video/mp4",
+          "duration": "00:12",
+          "caption": {
+            "es": "Tráiler de gameplay capturado en tiempo real desde la build 0.4.2 del prototipo.",
+            "en": "Gameplay trailer captured in real time from prototype build 0.4.2."
+          }
+        },
+        "gallery": [
+          {
+            "src": "./assets/neon-drift/shot-01.webp",
+            "alt": {
+              "es": "Pantalla de título de Neon Drift con el logotipo sobre un horizonte de neón.",
+              "en": "Neon Drift title screen with the logo over a neon horizon."
+            },
+            "caption": {
+              "es": "Secuencia de apertura",
+              "en": "Opening sequence"
+            }
+          },
+          {
+            "src": "./assets/neon-drift/shot-02.webp",
+            "alt": {
+              "es": "Vista de carrera con la nave del jugador, el rival fantasma y el HUD de velocidad.",
+              "en": "Race view with the player ship, ghost rival and speed HUD."
+            },
+            "caption": {
+              "es": "Sector 07, duelo contra el fantasma",
+              "en": "Sector 07, ghost duel"
+            }
+          },
+          {
+            "src": "./assets/neon-drift/shot-03.webp",
+            "alt": {
+              "es": "Aviso de derrape perfecto y cadena de puntos durante una curva.",
+              "en": "Perfect drift notice and score chain during a corner."
+            },
+            "caption": {
+              "es": "Cadena de derrape x3",
+              "en": "Drift chain x3"
+            }
+          },
+          {
+            "src": "./assets/neon-drift/shot-04.webp",
+            "alt": {
+              "es": "Pantalla de resultados con el mejor tiempo de vuelta, sectores y estadísticas.",
+              "en": "Results screen with best lap time, sectors and stats."
+            },
+            "caption": {
+              "es": "Resultados de vuelta y telemetría",
+              "en": "Lap results and telemetry"
+            }
+          }
+        ]
+      },
+      "sheet": {
+        "eyebrow": {
+          "es": "PROTOTIPO JUGABLE // BUILD 0.4.2",
+          "en": "PLAYABLE PROTOTYPE // BUILD 0.4.2"
+        },
+        "overview": {
+          "es": "Neon Drift: Circuito Cero es un racing arcade de antigravedad que apuesta por el derrape como lenguaje: cada curva es una decisión de agarre, ángulo y cadena de puntos. El prototipo combina circuitos modulares generados por semilla, rivales fantasma que replican tu mejor vuelta y un HUD de telemetría inspirado en los Arcade de los 90.",
+          "en": "Neon Drift: Circuit Zero is an arcade anti-gravity racer built around drifting as a language: every corner is a decision about grip, angle and score chain. The prototype combines seed-generated modular circuits, ghost rivals that replay your best lap and a telemetry HUD inspired by 90s arcade cabinets."
+        },
+        "facts": [
+          {
+            "label": {
+              "es": "Género",
+              "en": "Genre"
+            },
+            "value": {
+              "es": "Racing arcade antigravedad",
+              "en": "Arcade anti-gravity racing"
+            }
+          },
+          {
+            "label": {
+              "es": "Modo",
+              "en": "Mode"
+            },
+            "value": {
+              "es": "Contrarreloj + duelo fantasma",
+              "en": "Time attack + ghost duel"
+            }
+          },
+          {
+            "label": {
+              "es": "Jugadores",
+              "en": "Players"
+            },
+            "value": {
+              "es": "1 jugador, fantasmas asíncronos",
+              "en": "1 player, asynchronous ghosts"
+            }
+          },
+          {
+            "label": {
+              "es": "Plataforma",
+              "en": "Platform"
+            },
+            "value": {
+              "es": "PC (Windows), mando o teclado",
+              "en": "PC (Windows), gamepad or keyboard"
+            }
+          },
+          {
+            "label": {
+              "es": "Circuitos",
+              "en": "Circuits"
+            },
+            "value": {
+              "es": "12 trazados generados por semilla",
+              "en": "12 seed-generated layouts"
+            }
+          },
+          {
+            "label": {
+              "es": "Estado",
+              "en": "Status"
+            },
+            "value": {
+              "es": "Prototipo interno, sin publicar",
+              "en": "Internal prototype, unreleased"
+            }
+          }
+        ],
+        "features": [
+          {
+            "title": {
+              "es": "Derrape vectorial",
+              "en": "Vector drifting"
+            },
+            "text": {
+              "es": "Modelo de agarre lateral por ejes que premia ángulos limpios y encadena multiplicadores sin romper la trazada.",
+              "en": "Axis-based lateral grip model that rewards clean angles and chains multipliers without breaking the racing line."
+            }
+          },
+          {
+            "title": {
+              "es": "Rival fantasma",
+              "en": "Ghost rival"
+            },
+            "text": {
+              "es": "Replays de tu mejor vuelta reproducidos como un rival transparente, con delta de tiempo en vivo y deriva máxima de 20 ms.",
+              "en": "Replays of your best lap rendered as a translucent rival, with live time delta and a maximum drift of 20 ms."
+            }
+          },
+          {
+            "title": {
+              "es": "Circuitos modulares",
+              "en": "Modular circuits"
+            },
+            "text": {
+              "es": "Sectores que se ensamblan por semilla para producir curvas, horquillas y rectas distintas en cada partida.",
+              "en": "Sectors assembled by seed to produce different corners, hairpins and straights in every run."
+            }
+          },
+          {
+            "title": {
+              "es": "HUD de telemetría",
+              "en": "Telemetry HUD"
+            },
+            "text": {
+              "es": "Velocidad, mapa del circuito, sectores y estado del fantasma en una interfaz diegética de estética arcade.",
+              "en": "Speed, circuit map, sectors and ghost status in a diegetic interface with arcade styling."
+            }
+          }
+        ],
+        "tech": [
+          {
+            "label": {
+              "es": "Motor",
+              "en": "Engine"
+            },
+            "value": "Unity 6 · URP"
+          },
+          {
+            "label": {
+              "es": "Arquitectura",
+              "en": "Architecture"
+            },
+            "value": {
+              "es": "DOTS + Job System · simulación por lotes",
+              "en": "DOTS + Job System · batched simulation"
+            }
+          },
+          {
+            "label": {
+              "es": "Física",
+              "en": "Physics"
+            },
+            "value": {
+              "es": "Agarre lateral propio, sin WheelColliders",
+              "en": "Custom lateral grip, no WheelColliders"
+            }
+          },
+          {
+            "label": {
+              "es": "Render",
+              "en": "Rendering"
+            },
+            "value": "URP · batching · GPU instancing"
+          },
+          {
+            "label": {
+              "es": "Rendimiento",
+              "en": "Performance"
+            },
+            "value": {
+              "es": "60 FPS estables a 1080p",
+              "en": "Stable 60 FPS at 1080p"
+            }
+          },
+          {
+            "label": {
+              "es": "Entrada",
+              "en": "Input"
+            },
+            "value": {
+              "es": "Teclado / mando",
+              "en": "Keyboard / gamepad"
+            }
+          }
+        ],
+        "note": {
+          "es": "Material de demostración ficticio. El juego no está publicado; esta ficha forma parte del portafolio y puede retirarse sin afectar al resto del catálogo.",
+          "en": "Fictional demo material. The game is unreleased; this sheet is part of the portfolio and can be removed without affecting the rest of the catalogue."
+        }
+      },
+      "specs": [
+        "RACING",
+        "DOTS",
+        "DEMO"
+      ],
+      "link": {
+        "url": "",
+        "label": {
+          "es": "Ver ficha",
+          "en": "View sheet"
+        }
+      },
+      "details": {
+        "es": {
+          "challenge": "Encajar derrapes arcade, rivales fantasma y circuitos modulares sin perder los 60 FPS en PC y consolas de gama media.",
+          "solution": "Modelo de agarre lateral por ejes, generación de pistas por módulos y renderizado por lotes de estelas y partículas con DOTS y Job System.",
+          "metrics": "60 FPS estables en 1080p, 12 circuitos generados por semilla y réplicas fantasma con una deriva máxima de 20 ms."
+        },
+        "en": {
+          "challenge": "Combine arcade drifting, ghost rivals and modular circuits without losing 60 FPS on mid-range PCs and consoles.",
+          "solution": "Axis-based lateral grip model, module-driven track generation and batched rendering of trails and particles using DOTS and the Job System.",
+          "metrics": "Stable 60 FPS at 1080p, 12 seed-generated circuits and ghost replays with a maximum drift of 20 ms."
+        }
+      }
     }
   ]
 }
