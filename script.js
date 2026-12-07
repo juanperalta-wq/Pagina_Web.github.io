@@ -110,6 +110,15 @@ const translations = {
     'nav.stack': 'Stack',
     'nav.contact': 'Contacto',
 
+    'reel.volume': 'Volumen de la música',
+    'reel.play': 'Reproducir / pausar',
+    'reel.prev': 'Juego anterior',
+    'reel.next': 'Juego siguiente',
+    'lab.sheet': 'Ver ficha',
+    'lab.physics': 'Física en realidad virtual',
+    'lab.ai': 'IA de combate',
+    'lab.crowds': 'Simulación de multitudes',
+    'lab.top': 'Volver al inicio',
     'hero.badge': 'Disponible para nuevos proyectos',
     'hero.title1': 'Ingeniería de',
     'hero.title2': 'mundos',
@@ -176,6 +185,15 @@ const translations = {
     'nav.stack': 'Stack',
     'nav.contact': 'Contact',
 
+    'reel.volume': 'Music volume',
+    'reel.play': 'Play / pause',
+    'reel.prev': 'Previous game',
+    'reel.next': 'Next game',
+    'lab.sheet': 'Project details',
+    'lab.physics': 'Physics in virtual reality',
+    'lab.ai': 'Combat AI',
+    'lab.crowds': 'Crowd simulation',
+    'lab.top': 'Back to top',
     'hero.badge': 'Available for new projects',
     'hero.title1': 'Engineering',
     'hero.title2': 'interactive',
@@ -365,68 +383,8 @@ const WAVE_SPEED = 1;
 const FRAME_INTERVAL = 1000 / 30;
 const FRAME_TOLERANCE = 2;
 
-function buildTerrainGeometry(segments) {
-  const geo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, segments, segments);
-  geo.rotateX(-Math.PI / 2);
-
-  const position = geo.attributes.position;
-  const count = position.count;
-  const base = new Float32Array(count * 2);
-  const colors = new Float32Array(count * 3);
-  const near = new THREE.Color(0x00f0ff);
-  const far = new THREE.Color(0x7000ff);
-  const mixed = new THREE.Color();
-
-  for (let i = 0; i < count; i++) {
-    const x = position.getX(i);
-    const z = position.getZ(i);
-
-    base[i * 2] = x;
-    base[i * 2 + 1] = z;
-
-    const depth = 1 - (z + TERRAIN_SIZE / 2) / TERRAIN_SIZE;
-    const t = clamp(depth * 0.86 + 0.08 + (x / TERRAIN_SIZE) * 0.12, 0, 1);
-    mixed.copy(near).lerp(far, t);
-
-    colors[i * 3] = mixed.r;
-    colors[i * 3 + 1] = mixed.g;
-    colors[i * 3 + 2] = mixed.b;
-  }
-
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.userData.base = base;
-  return geo;
-}
-
-function makePoints(count, color, size, spread, depthOffset) {
-  const positions = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    positions[i * 3] = (Math.random() - 0.5) * spread;
-    positions[i * 3 + 1] = Math.random() * 15 + 1.2;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * 54 - 8 + depthOffset;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({
-    color: color,
-    size: size,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    sizeAttenuation: true
-  });
-  return new THREE.Points(geo, mat);
-}
-
 function initThree() {
   const canvas = document.getElementById('sim-canvas');
-
-  if (reducedMotion) {
-    enableStaticScene('reduced-motion');
-    bootBar.settle('scene');
-    return;
-  }
 
   if (!window.THREE) {
     enableStaticScene('no-three');
@@ -448,76 +406,30 @@ function initThree() {
       powerPreference: 'high-performance'
     });
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.dpr));
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setClearColor(0x000000, 0);
-    if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+    THREE.ColorManagement.legacyMode = false;
+    renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-
+    renderer.toneMappingExposure = 1.00;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.setClearColor(0,0);
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x04070c, 0.019);
-
-    const camera = new THREE.PerspectiveCamera(
-      52,
-      window.innerWidth / window.innerHeight,
-      0.1,
-      200
-    );
-    camera.position.set(0, 8.4, 16.5);
-    camera.lookAt(0, -1.4, -8);
-
-    scene.add(new THREE.AmbientLight(0x0b2233, 1.4));
-    const hemisphere = new THREE.HemisphereLight(0x00f0ff, 0x1c0035, 1.1);
-    scene.add(hemisphere);
-
-    const cyanLight = new THREE.PointLight(0x00f0ff, 60, 70, 2);
-    cyanLight.position.set(-10, 7, 4);
-    scene.add(cyanLight);
-
-    const violetLight = new THREE.PointLight(0x7000ff, 78, 80, 2);
-    violetLight.position.set(11, 9, -8);
-    scene.add(violetLight);
-
-    const direction = new THREE.DirectionalLight(0x8fdcff, 1.35);
-    direction.position.set(-6, 14, 7);
-    scene.add(direction);
-
-    const geo = buildTerrainGeometry(state.grid);
-
-    const wireMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.38,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      fog: false
-    });
-
-    const mesh = new THREE.Mesh(geo, wireMat);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-
-    const particles = makePoints(quality.particles, 0x7df9ff, 0.075, 52, 0);
-    const dust = quality.dust > 0 ? makePoints(quality.dust, 0x9d7bff, 0.1, 58, 6) : null;
-    scene.add(particles);
-    if (dust) scene.add(dust);
-
+    const camera = new THREE.OrthographicCamera(-6,6,4,-4,.1,80);
+    camera.position.set(9,8.3,12);
+    camera.lookAt(0,1.3,0);
     three.scene = scene;
-    three.camera = camera;
     three.renderer = renderer;
-    three.mesh = mesh;
-    three.geo = geo;
-    three.base = geo.userData.base;
-    three.wireMat = wireMat;
-    three.particles = particles;
-    three.dust = dust;
-    three.cyanLight = cyanLight;
-    three.violetLight = violetLight;
+    three.camera = camera;
+    three.frame = createStudio(scene);
     three.ready = true;
-
+    onResize();
+    canvas.dataset.rendered = "true";
+    new ResizeObserver(onResize).observe(canvas.parentElement);
+    new IntersectionObserver(([entry]) => {
+      three.offscreen = !entry.isIntersecting;
+      if (three.offscreen) stopSceneLoop();
+      else startSceneLoop();
+    }).observe(canvas);
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', onResize, { passive: true });
     canvas.addEventListener('webglcontextlost', (event) => {
@@ -543,7 +455,7 @@ function enableStaticScene(reason) {
 }
 
 function startSceneLoop() {
-  if (!three.ready || three.running || three.suspended || document.hidden) return;
+  if (reducedMotion || three.offscreen || !three.ready || three.running || three.suspended || document.hidden) return;
   three.running = true;
   three.lastNow = 0;
   three.lastRender = 0;
@@ -582,94 +494,27 @@ function initSceneLifecycle() {
 
 function onResize() {
   if (!three.ready) return;
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  three.camera.aspect = width / height;
+  const host = three.renderer.domElement.parentElement;
+  const width = host.clientWidth, height = host.clientHeight;
+  if (!width || !height) return;
+  const aspect = width / height;
+  const span = Math.max(4.2, 5.65 / aspect);
+  Object.assign(three.camera,{left:-span*aspect,right:span*aspect,top:span,bottom:-span});
   three.camera.updateProjectionMatrix();
-  three.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality.dpr));
-  three.renderer.setSize(width, height);
-}
-
-function updateTerrain() {
-  if (!three.ready) return;
-  const position = three.geo.attributes.position;
-  const base = three.base;
-  const count = position.count;
-  const t = three.time;
-  const amplitude = WAVE_AMPLITUDE;
-
-  const mouseX = three.pointerX * 26;
-  const mouseZ = -3 + three.pointerY * 16;
-  const influence = three.pointerAmount;
-
-  for (let i = 0; i < count; i++) {
-    const x = base[i * 2];
-    const z = base[i * 2 + 1];
-
-    let y =
-      Math.sin(x * 0.33 + t * 1.15) * 0.52 +
-      Math.cos(z * 0.26 - t * 0.85) * 0.42 +
-      Math.sin((x + z) * 0.17 + t * 0.68) * 0.3;
-
-    if (influence > 0.001) {
-      const dx = x - mouseX;
-      const dz = z - mouseZ;
-      const distanceSq = dx * dx + dz * dz;
-      y += Math.exp(-distanceSq * 0.012) * influence * Math.sin(distanceSq * 0.25 - t * 2.2) * 1.1;
-    }
-
-    position.setY(i, y * amplitude - 1.4);
-  }
-
-  position.needsUpdate = true;
+  three.renderer.setPixelRatio(Math.min(1,650/width));
+  three.renderer.setSize(width,height,false);
+  three.frame(three.time);
+  three.renderer.render(three.scene,three.camera);
 }
 
 function animateScene(now) {
   if (!three.running) return;
-  three.rafId = window.requestAnimationFrame(animateScene);
-
-  if (!three.ready || document.hidden || three.suspended) return;
-  if (three.lastRender && now - three.lastRender < FRAME_INTERVAL - FRAME_TOLERANCE) return;
-
-  const delta = three.lastNow ? Math.min((now - three.lastNow) / 1000, 0.06) : 0.016;
-  three.lastNow = now;
+  three.rafId = requestAnimationFrame(animateScene);
+  if (now-three.lastRender < 1000/(quality.tier === 'low' ? 14 : 20)) return;
+  three.time += three.lastRender ? Math.min(.25,(now-three.lastRender)/1000) : 0;
   three.lastRender = now;
-
-  three.time += delta * WAVE_SPEED;
-
-  three.pointerX = lerp(three.pointerX, three.targetPointerX, 0.09);
-  three.pointerY = lerp(three.pointerY, three.targetPointerY, 0.09);
-  three.pointerAmount = lerp(three.pointerAmount, three.pointerTargetAmount, 0.07);
-  three.scroll = lerp(three.scroll, state.scrollTarget, 0.1);
-
-  updateTerrain();
-
-  const camera = three.camera;
-  const idleX = Math.sin(three.time * 0.11) * 0.35;
-  camera.position.x = three.pointerX * 1.5 + idleX;
-  camera.position.y = 8.4 - three.pointerY * 0.85 + three.scroll * 3;
-  camera.position.z = 16.5 - three.scroll * 3.8;
-  camera.lookAt(0, -1.4 - three.scroll * 0.9, -8);
-
-  if (three.cyanLight) {
-    three.cyanLight.position.x = -10 + three.pointerX * 3;
-    three.cyanLight.position.y = 7 - three.pointerY * 1.5;
-  }
-  if (three.violetLight) {
-    three.violetLight.position.x = 11 + three.pointerX * 2;
-    three.violetLight.position.y = 9 + three.pointerY * 1.2;
-  }
-
-  if (three.particles) {
-    three.particles.rotation.y += delta * 0.012;
-    three.particles.position.y = Math.sin(three.time * 0.22) * 0.25;
-  }
-  if (three.dust) {
-    three.dust.rotation.y -= delta * 0.008;
-  }
-
-  three.renderer.render(three.scene, three.camera);
-  updateCoordinates();
+  three.frame(three.time);
+  three.renderer.render(three.scene,three.camera);
 }
 
 /* ------------------------------------------------------------
@@ -1023,7 +868,9 @@ function createProjectCard(project) {
     '  <p data-project-desc>' + escapeHTML(localized(project.description, state.lang)) + '</p>',
     '  <div class="card-specs">' + project.specs.map((spec) => '<span data-project-spec>' + escapeHTML(localized(spec, state.lang)) + '</span>').join('') + '</div>',
     '  <div class="card-footer">',
-    '    <button class="btn-detail" type="button" onclick="openModal(\'' + project.id + '\')"><span data-project-cta>' + escapeHTML(t('card.viewSheet', state.lang)) + '</span> <span class="btn-detail-arrow" aria-hidden="true">→</span></button>',
+    project.page
+      ? '<a class="btn-detail" href="' + escapeHTML(safeURL(project.page)) + '"><span data-project-cta>' + escapeHTML(t('card.viewSheet', state.lang)) + '</span></a>'
+      : '    <button class="btn-detail" type="button" onclick="openModal(\'' + project.id + '\')"><span data-project-cta>' + escapeHTML(t('card.viewSheet', state.lang)) + '</span> <span class="btn-detail-arrow" aria-hidden="true">→</span></button>',
     '    ' + linkMarkup,
     '  </div>',
     '</div>'
@@ -1377,6 +1224,10 @@ function renderModal(id, options) {
 }
 
 function openModal(id) {
+  if (id === 'game1') {
+    location.assign('./juegos/protocolo-aegis.html');
+    return;
+  }
   const data = getProjectDetails(id);
   if (!data || !dom.modal || !dom.modalBody) return;
 

@@ -122,7 +122,8 @@
           "solution": "Tactical evaluation of cover points using spatial raycasting and modular behaviour trees.",
           "metrics": "Support for 24 simultaneous agents at a cost below 1.5 ms per frame."
         }
-      }
+      },
+      "page": "./juegos/protocolo-aegis.html"
     },
     {
       "id": "tech1",
@@ -452,7 +453,146 @@
           "solution": "Axis-based lateral grip model, module-driven track generation and batched rendering of trails and particles using DOTS and the Job System.",
           "metrics": "Stable 60 FPS at 1080p, 12 seed-generated circuits and ghost replays with a maximum drift of 20 ms."
         }
-      }
+      },
+      "page": "./juegos/neon-drift.html"
+    },
+    {
+      "id": "arcade-lumen",
+      "category": "videojuegos",
+      "layout": "standard",
+      "visual": "lumen",
+      "mediaCode": "ARCADE",
+      "engine": "WEB",
+      "tech": "HTML / CSS / JavaScript",
+      "tags": {
+        "es": "EJEMPLO JUGABLE",
+        "en": "PLAYABLE EXAMPLE"
+      },
+      "preview": {
+        "es": "TABLERO",
+        "en": "GAME BOARD"
+      },
+      "title": "Lumen",
+      "description": {
+        "es": "Apaga una cuadrícula de luces conectadas.",
+        "en": "Switch off a grid of interconnected lights."
+      },
+      "specs": [
+        "WEB",
+        "PUZZLE"
+      ],
+      "link": {
+        "url": "./assets/arcade/index.html#lumen",
+        "label": {
+          "es": "Jugar",
+          "en": "Play"
+        }
+      },
+      "details": {
+        "es": {
+          "challenge": "Apaga una cuadrícula de luces conectadas.",
+          "solution": "Apaga todas las luces. Cada casilla cambia también sus vecinas horizontales y verticales.",
+          "metrics": ""
+        },
+        "en": {
+          "challenge": "Switch off a grid of interconnected lights.",
+          "solution": "Switch off all lights. Each tile also toggles its horizontal and vertical neighbors.",
+          "metrics": ""
+        }
+      },
+      "page": "./juegos/lumen.html"
+    },
+    {
+      "id": "arcade-eco",
+      "category": "videojuegos",
+      "layout": "standard",
+      "visual": "eco",
+      "mediaCode": "ARCADE",
+      "engine": "WEB",
+      "tech": "HTML / CSS / JavaScript",
+      "tags": {
+        "es": "EJEMPLO JUGABLE",
+        "en": "PLAYABLE EXAMPLE"
+      },
+      "preview": {
+        "es": "TABLERO",
+        "en": "GAME BOARD"
+      },
+      "title": "Eco Prisma",
+      "description": {
+        "es": "Encuentra seis parejas de símbolos ocultos.",
+        "en": "Match six pairs of hidden symbols."
+      },
+      "specs": [
+        "WEB",
+        "PUZZLE"
+      ],
+      "link": {
+        "url": "./assets/arcade/index.html#eco",
+        "label": {
+          "es": "Jugar",
+          "en": "Play"
+        }
+      },
+      "details": {
+        "es": {
+          "challenge": "Encuentra seis parejas de símbolos ocultos.",
+          "solution": "Encuentra las seis parejas. Destapa dos símbolos por turno.",
+          "metrics": ""
+        },
+        "en": {
+          "challenge": "Match six pairs of hidden symbols.",
+          "solution": "Find all six pairs. Reveal two symbols per turn.",
+          "metrics": ""
+        }
+      },
+      "page": "./juegos/eco-prisma.html"
+    },
+    {
+      "id": "arcade-mosaico",
+      "category": "videojuegos",
+      "layout": "standard",
+      "visual": "mosaico",
+      "mediaCode": "ARCADE",
+      "engine": "WEB",
+      "tech": "HTML / CSS / JavaScript",
+      "tags": {
+        "es": "EJEMPLO JUGABLE",
+        "en": "PLAYABLE EXAMPLE"
+      },
+      "preview": {
+        "es": "TABLERO",
+        "en": "GAME BOARD"
+      },
+      "title": "Mosaico Solar",
+      "description": {
+        "es": "Desliza las piezas para reconstruir la secuencia.",
+        "en": "Slide the tiles to rebuild the sequence."
+      },
+      "specs": [
+        "WEB",
+        "PUZZLE"
+      ],
+      "link": {
+        "url": "./assets/arcade/index.html#mosaico",
+        "label": {
+          "es": "Jugar",
+          "en": "Play"
+        }
+      },
+      "details": {
+        "es": {
+          "challenge": "Desliza las piezas para reconstruir la secuencia.",
+          "solution": "Ordena los números del 1 al 8 y deja el hueco al final. Toca una pieza junto al hueco para deslizarla.",
+          "metrics": ""
+        },
+        "en": {
+          "challenge": "Slide the tiles to rebuild the sequence.",
+          "solution": "Order the numbers from 1 to 8 with the gap last. Tap a tile next to the gap to slide it.",
+          "metrics": ""
+        }
+      },
+      "page": "./juegos/mosaico-solar.html"
     }
   ]
 }

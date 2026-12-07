@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Protocolo Aegis: Tactical Shooter · Y3st</title><link rel="stylesheet" href="juego.css"><script defer src="idioma.js"></script></head><body style="--accent:#85d8ed"><main><nav><a href="../index.html#proyectos">Y3st / <span data-en="Projects">Proyectos</span></a></nav><header><small><span data-en="Unity • C# • Behaviour Tree AI">Unity • C# • IA Behaviour Trees</span></small><h1><span data-en="Aegis Protocol: Tactical Shooter">Protocolo Aegis: Tactical Shooter</span></h1><p><span data-en="Tactical combat system with adaptive enemy AI, dynamic cover and trajectory-based ballistics.">Sistema de combate táctico con IA enemiga adaptativa, cobertura dinámica y balística calculada por trayectoria.</span></p></header><figure class="aegis">
+        <svg class="card-art" viewBox="0 0 800 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="tc-bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#050a17"/><stop offset=".6" stop-color="#081123"/><stop offset="1" stop-color="#0c0a1e"/>
+            </linearGradient>
+            <radialGradient id="tc-hub" cx="50%" cy="50%" r="50%">
+              <stop stop-color="#00f0ff" stop-opacity=".3"/><stop offset="1" stop-color="#00f0ff" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="tc-sweep" x1="0" y1="0" x2="1" y2="1">
+              <stop stop-color="#00f0ff" stop-opacity=".28"/><stop offset="1" stop-color="#00f0ff" stop-opacity="0"/>
+            </linearGradient>
+            <pattern id="tc-grid" width="34" height="34" patternUnits="userSpaceOnUse">
+              <path d="M34 0H0v34" fill="none" stroke="#6fb7ff" stroke-opacity=".09" stroke-width="1"/>
+            </pattern>
+          </defs>
+          <rect width="800" height="480" fill="url(#tc-bg)"/>
+          <rect width="800" height="480" fill="url(#tc-grid)"/>
+          <g fill="#0b1830" stroke="#2b6b9e" stroke-opacity=".5" stroke-width="1">
+            <path d="M80 110l150-28 30 108-152 30Z"/>
+            <path d="M520 66l142 34-32 122-140-34Z" opacity=".7"/>
+            <path d="M120 320l118-22 26 96-122 24Z" opacity=".8"/>
+            <path d="M410 330l96-60 92 74-96 60Z" opacity=".65"/>
+            <path d="M610 300l84 46-50 74-86-46Z" opacity=".55"/>
+          </g>
+          <g fill="none" stroke="#00f0ff" stroke-width="1.2" stroke-dasharray="7 7" opacity=".65">
+            <path d="M170 210C250 160 330 182 392 238s126 48 190 10"/>
+            <path d="M180 236C270 210 330 236 398 280s124 34 174 6" opacity=".45"/>
+          </g>
+          <path d="M646 248l20 6-14 15" fill="none" stroke="#00f0ff" stroke-width="1.4"/>
+          <circle cx="602" cy="238" r="168" fill="url(#tc-hub)"/>
+          <g fill="none" stroke="#00f0ff" opacity=".45">
+            <circle cx="602" cy="238" r="66"/>
+            <circle cx="602" cy="238" r="112" stroke-dasharray="2 8"/>
+            <circle cx="602" cy="238" r="158" stroke-dasharray="1 14"/>
+            <path d="M602 70v336M434 238h336" opacity=".25"/>
+          </g>
+          <path d="M602 238 602 80a158 158 0 0 1 137 79Z" fill="url(#tc-sweep)"/>
+          <g fill="#ff5c7a">
+            <circle cx="470" cy="185" r="5"/><circle cx="512" cy="306" r="4.5"/><circle cx="688" cy="160" r="4"/>
+          </g>
+          <g fill="none" stroke="#ff5c7a" stroke-width="1" opacity=".7">
+            <path d="M456 171h28v28h-28zM500 292h24v24h-24zM676 148h24v24h-24z"/>
+          </g>
+          <g fill="#7df9ff">
+            <circle cx="196" cy="214" r="3"/><circle cx="358" cy="252" r="3"/><circle cx="612" cy="352" r="3"/>
+          </g>
+          <g font-family="'JetBrains Mono',monospace" font-size="11" fill="#7df9ff" opacity=".7">
+            <text x="32" y="44">TACTICAL AI // BEHAVIOUR TREE</text>
+            <text x="32" y="60" fill="#8b9bb0" opacity=".7">SQUAD LINK — STABLE</text>
+            <text x="740" y="444" text-anchor="end" fill="#ff8fa3">HOSTILES: 03</text>
+          </g>
+        </svg>
+      </figure><section><h2><span data-en="The challenge">El reto</span></h2><p><span data-en="Create enemy squads capable of flanking and coordinating suppressive fire without relying on pre-scripted routes.">Crear escuadrones enemigos capaces de flanquear y coordinar fuego de supresión sin depender de rutas pre-programadas.</span></p></section><section><h2><span data-en="Implementation">Implementación</span></h2><p><span data-en="Tactical evaluation of cover points using spatial raycasting and modular behaviour trees.">Sistema de evaluación táctica de puntos de cobertura mediante Raycasting espacial y árboles de comportamiento modulares.</span></p></section><section><h2><span data-en="Results">Resultados</span></h2><p><span data-en="Support for 24 simultaneous agents at a cost below 1.5 ms per frame.">Soporte para 24 agentes simultáneos con un coste menor a 1.5 ms por frame.</span></p></section></main></body></html>
